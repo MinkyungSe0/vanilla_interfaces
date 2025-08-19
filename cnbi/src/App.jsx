@@ -491,9 +491,6 @@ function App() {
         <div className="header-left">
           <h1>Creative node-based Interface</h1>
         </div>
-        <div className="header-right">
-          <button className="save-button" onClick={exportAsSVG}>Export SVG</button>
-        </div>
       </header>
       <div className="app-body">
         <aside className="app-sidebar">
@@ -530,6 +527,9 @@ function App() {
           onMouseUp={handleMouseUp}
           style={{ backgroundPosition: `${offset.x % 40}px ${offset.y % 40}px`, backgroundSize: `${40 * scale}px ${40 * scale}px` }}
         >
+          <div style={{ position: "absolute", top: "10px", right: "260px", zIndex: 10 }}> 
+            <button className="save-button" onClick={exportAsSVG}>Export SVG</button>
+          </div>
           <div
             className="canvas-content-wrapper"
             style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`, pointerEvents: 'none' }}
@@ -545,12 +545,14 @@ function App() {
                     const fromNode = assetHistory[conn.from];
                     const toNode = assetHistory[conn.to];
                     if (!fromNode || !toNode) return null;
-                    const fromX = fromNode.x + 180;
+                    const fromX = fromNode.x + 240;
                     const fromY = fromNode.y + 40;
-                    const toX = toNode.x;
+                    const toX = toNode.x -1;
                     const toY = toNode.y + 40;
                     const pathData = getCurvePath(fromX, fromY, toX, toY);
-                    return <path key={index} d={pathData} fill="none" stroke="#0ea5e9" strokeWidth="2" markerEnd="url(#arrowhead)" />;
+                    return (<> <path key={`path-${index}`} d={pathData} fill="none" className="connection-path" /> 
+                    {/* 시작점 원 */} <circle key={`start-${index}`} cx={fromX} cy={fromY} r="4"className="connection-dot" />
+                    {/* 끝점 원 */} <circle key={`end-${index}`} cx={toX} cy={toY} r="4" className="connection-dot" /> </> );
                   })}
               </svg>
               
@@ -605,6 +607,8 @@ function App() {
                     )}
                     {node.type === 'image' && (
                         <>
+                          {node.file && <img src={node.file} alt="Preview" className="node-image-preview"/>}
+
                           <input
                             type="file" accept="image/*"
                             style={{ marginTop: '0.5rem' }}
@@ -622,7 +626,6 @@ function App() {
                                 }
                             }}
                           />
-                          {node.file && <img src={node.file} alt="Preview" className="node-image-preview"/>}
                         </>
                     )}
                     {node.type === 'ai-output-image' && (

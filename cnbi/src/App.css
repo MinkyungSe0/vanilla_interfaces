@@ -13,43 +13,76 @@
   padding: 0;
 }
 
-.app-header {
-  display: flex;
-  justify-content: space-between;
+.app-header { display: none; }
+
+.save-button {
+  position: absolute;
+  top: 10px;          
+  right: 200px;       /* 채팅창과 일정 간격 */
+  background-color: #ffffff;
+  border: 1px solid #f3f4f6;
+  border-radius: 24px;
+  padding: 10px 24px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #333;
+  cursor: pointer;
+  display: inline-flex;
   align-items: center;
-  height: 60px;
-  background-color: #1e293b;
-  color: white;
-  padding: 0 1rem;
-  display: flex;
-  text-align: left;
+  justify-content: center;
+  white-space: nowrap;
+  z-index: 1000;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
 }
 
-.header-right .save-button {
-  width: 100px;
-  background-color: #1e293b;
-  color: white;
-  border: none;
-  padding: 0.5rem;
-  font-size: 0.85rem;
-  text-align: center;
-  cursor: pointer;
-  outline: none; /* <-- Disable the focus outline */
+.save-button:hover {
+  background-color: #6D72FE;
 }
+
 
 .app-sidebar {
-  width: 200px;
-  background-color: #334155;
-  color: white;
-  padding: 1rem;
-  z-index: 2;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 300px;
+
+  background-color: #ffffff;
+  color: #0f172a;
+  padding: 24px 24px;
+
+  box-sizing: border-box;
+  z-index: 20;
+  border-right: 1px solid #f3f4f6;
+  border-top-right-radius: 24px;
+  border-bottom-right-radius: 24px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-family: 'Arial', sans-serif;
+  font-size: 14px;
+  box-shadow: 0px 0 20px #e3e3e3;
+}
+
+.app-sidebar::before {
+  content: "Creative\A Node-based\A Interface";
+  white-space: pre;
+  display: block;
+  font-size: 1.8rem;
+  font-weight: bold;
+  line-height: 1.4;
+  margin-bottom: 40px;
+  margin-top: 20px;
 }
 
 .section-title {
   font-weight: bold;
-  margin-bottom: 0.5rem;
-  font-size: 0.9rem;
+  margin-bottom: 0.1rem;
+  font-size: 1.2rem;
   letter-spacing: 0.5px;
+  color: #6d7383;      /* 글자색 진하게 */
+
 }
 
 .section-item {
@@ -60,40 +93,63 @@
 }
 
 .section-subtext {
-  font-size: 0.75rem;
-  color: #cbd5e1;
-  margin-top: 0.3rem;
-  padding-left: 0.5rem;
+  font-size: 1rem;
+  color: #bcc0c5;
+  /* margin-top: 0.5rem; */
+  /* padding-left: 0.5rem; */
+  margin-bottom: 0.5rem; /* 버튼과의 간격 추가 */
+
 }
 
-.sidebar-divider {
+/* .sidebar-divider {
   border: none;
-  border-top: 1px solid #475569;
-  margin: 1rem 0;
-  opacity: 0.7;
-}
+  border-top: 1px solid #595c60;
+  margin: 2rem 0;
+  opacity: 0.3;
+} */
 
-.sidebar-section {
-  margin-bottom: 1rem;
-}
+/* .sidebar-section {
+  margin-bottom: 0rem;
+} */
 
 .sidebar-button {
   width: 100%;
-  background-color: #475569;
-  color: white;
+  background-color: #e8eaec;
+  color: rgb(0, 0, 0);
   border: none;
-  border-radius: 6px;
-  padding: 0.5rem;
-  margin-bottom: 0.5rem;
-  font-size: 0.85rem;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.2rem;
+  font-size: 1.25rem;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.2s ease;
   outline: none; /* <-- Disable the focus outline */
 }
 
+/* ===== Create Nodes 그룹 ===== */
+.sidebar-section:nth-of-type(1) button.sidebar-button:nth-of-type(1)::before {
+  content: "✏️ ";
+}
+
+.sidebar-section:nth-of-type(1) button.sidebar-button:nth-of-type(2)::before {
+  content: "🎨 ";
+}
+
+.sidebar-section:nth-of-type(1) button.sidebar-button:nth-of-type(3)::before {
+  content: "🌀 ";
+}
+
+/* ===== Generate Actions 그룹 ===== */
+.sidebar-section:nth-of-type(2) button.sidebar-button:nth-of-type(1)::before {
+  content: "🖼️ ";
+}
+
+.sidebar-section:nth-of-type(2) button.sidebar-button:nth-of-type(2)::before {
+  content: "📦 ";
+}
 .sidebar-button:hover {
-  background-color: #64748b;
+  background-color: #6D72FE;
 }
 
 /* Also ensure focus outline is removed */
@@ -119,12 +175,9 @@
   position: relative;
   overflow: hidden;
   cursor: auto;
-  background-color: white;
-  background-image:
-    linear-gradient(to right, #e0e0e0 1px, transparent 1px),
-    linear-gradient(to bottom, #e0e0e0 1px, transparent 1px);
-  background-repeat: repeat;
-  background-size: 40px 40px;
+  background-color: #ededed;
+  background-image: radial-gradient(#c4c8cd 1.5px, transparent 1px); /* 도트 색 */
+  background-size: 20px 20px; /* 도트 간격 */
   background-position: 0px 0px; /* This will be overridden dynamically in JS */
   will-change: background-position, background-size;
 }
@@ -158,50 +211,76 @@
 }
 
 .canvas-node {
-  background-color: #334155; /* Match sidebar */
-  color: white;
-  padding: 1rem;
+  background-color: #ffffff; /* Match sidebar */
+  color: rgb(31, 31, 31);
+  padding: 1.2rem;
   border-radius: 8px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  width: 180px;
-  margin-bottom: 1rem;
+  width: 240px;
+  margin-bottom: 1.2rem;
   position: absolute;
   cursor: move;
   user-select: none;
   position: absolute;
   z-index: 10; /* Ensure nodes always appear above shape boxes */
   box-sizing: border-box; /* Add this line */
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;   /* 위아래 간격 */
+}
+
+.node-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.node-header h3 {
+  font-size: 1rem;
+  font-weight: bold;
+  margin: 0;
+}
+
+
+.node-footer {
+  font-size: 0.85rem;
+  color: #374151;
 }
 
 .node-textarea {
   width: 100%;
-  height: 60px; /* You can increase if needed */
-  margin-top: 0.5rem;
+  height: 140px; /* You can increase if needed */
   resize: none;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 1rem;
   padding: 0.5rem;
   border: none;
   border-radius: 4px;
-  background-color: #f1f5f9;
+  background-color: #f3f4f6;
   color: #0f172a;
   box-sizing: border-box;
   overflow-wrap: break-word;
   word-break: break-word;
 }
 
+.node-content {
+  display: flex;
+  flex-direction: column;  /* 세로 정렬 */
+  align-items: center;
+  justify-content: flex-start;
+}
+
 .node-image-preview {
   display: block;
-  margin-top: 0.5rem;
-  width: 100%;
-  height: auto;
-  max-height: 120px;
-  border-radius: 4px;
-  object-fit: contain;
+  width: 100%;        /* ✅ 노드 너비 꽉 채움 */
+  height: auto;       /* ✅ 세로 비율 자동 유지 */
+  max-height: 200px;  /* ✅ 너무 크면 최대 높이 제한 (원하면 조절 가능) */
+  border-radius: 8px; /* 모서리 둥글게 */
+  object-fit: contain; /* 이미지 잘림 방지 */
 }
 
 .mix-node-inputs {
-  margin-top: 0.5rem;
+  margin-top: 0rem;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -212,21 +291,23 @@
   justify-content: space-between;
   align-items: center;
   font-size: 0.85rem;
-  background-color: #475569;
-  padding: 4px 6px;
+  background-color: #ececec;
+  padding: 8px 8px;
   border-radius: 4px;
+  margin-bottom: 4px; /* 원하는 만큼 간격 */
 }
 
 .mix-label {
   flex: 1;
-  color: #e2e8f0;
+  color: #181818;
   font-size: 0.8rem;
   margin-right: 6px;
 }
 
 .mix-percentage-input {
   width: 50px;
-  padding: 2px 4px;
+  padding: 2px 4px;    
+  margin-top: 0rem;
   font-size: 0.8rem;
   border-radius: 4px;
   border: 1px solid #ccc;
@@ -234,23 +315,27 @@
   color: #0f172a;
 }
 
+.mix-total-display {
+  margin-top: 4px;
+}
+
 .close-button {
-  position: absolute;
-  top: 6px;
-  right: 8px;
+  position: absolute;   /* 기존: static → 수정 */
+  top: 12px;
+  right: 12px;
   background: transparent;
-  color: white;
+  color: rgb(148, 148, 148);
   border: none;
-  font-size: 1rem;         /* smaller X */
-  line-height: 1;          /* tighter vertical spacing */
-  padding: 0;              /* remove extra clickable space */
-  width: 18px;             /* small clickable area */
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+  width: 18px;
   height: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 50; /* Should always appear above anything */
+  z-index: 50;
 }
 
 .close-button:hover {
@@ -259,8 +344,8 @@
 }
 
 .canvas-node.selected {
-  border: 2px solid #38bdf8; /* sky-blue border */
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5); /* subtle glow */
+  border: 2px solid #6D72FE; /* sky-blue border */
+  box-shadow: 0 0 8px #6D72FE; /* subtle glow */
 }
 
 .color-controls, .size-controls {
@@ -298,51 +383,69 @@
   overflow: visible;
 }
 
-/* Chat */
+
+
 .chat-panel {
-  position: absolute;
-  top: 60px; /* Align to the top of app-body */
+  position: fixed;
+  top: 0;
   bottom: 0;
   right: 0;
-  width: 320px; /* A more reasonable default width */
-  background-color: #f8fafc;
-  border-left: 1px solid #e2e8f0;
+  width: 440px;
+  background-color: #ffffff;
+  border-left: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
-  z-index: 30;
-  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.05);
+  z-index: 20;
+  box-shadow: 0px 0 20px #e3e3e3;
+  border-top-left-radius: 24px;
+  border-bottom-left-radius: 24px;
+  overflow: hidden; /* 둥근 모서리 밖 내용 잘림 방지 */
 }
 
+
+.chat-panel::before {             /* 상단 타이틀 */
+  content: "Chat with AI";
+  display: block;
+  padding: 20px 20px 10px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #2d3748;
+}
+
+
 .chat-message {
-  padding: 0.5rem 0.75rem;
+  padding: 1rem 1.25rem;
   border-radius: 8px;
   margin-bottom: 0.5rem;
   max-width: 70%;
   word-wrap: break-word;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .chat-messages {
   flex: 1;
   display: flex;
   flex-direction: column; /* 👈 This makes new messages appear at the bottom */
-  padding: 12px;
+  padding: 16px;
   overflow-y: auto;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .chat-message.user {
-  background-color: #d1e7ff;
+  background-color: #6d72fe;
   align-self: flex-end;
+  color: #ffffff; /* ✅ 글자색 흰색 */
   text-align: right;
-  border-bottom-right-radius: 2px;
+  /* border-bottom-right-radius: 2px; */
+  border-radius: 16px 16px 4px 16px; 
 }
 
 .chat-message.bot {
-  background-color: #e2e8f0;
+  background-color: #ebebeb;
   color: #1e293b;
   align-self: flex-start;
-  border-bottom-left-radius: 2px;
+  /* border-bottom-left-radius: 2px; */
+  border-radius: 16px 16px 16px 4px; 
 }
 
 .chat-textarea {
@@ -361,9 +464,9 @@
   color: #0f172a;
 }
 
-.chat-input-box {
+/* .chat-input-box {
   display: flex;
-  padding: 10px;
+  padding: 12px;
   border-top: 1px solid #ddd;
   background: #f9f9f9;
 }
@@ -372,45 +475,89 @@
   flex: 1;
   padding: 8px;
   border: 1px solid #ccc;
-  font-size: 14px;
+  font-size: 16px;
   border-radius: 4px;
   margin-right: 8px;
 }
 
 .chat-input-box button {
   padding: 8px 16px;
-  font-size: 14px;
+  font-size: 16px;
   background-color: #0ea5e9;
   color: white;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 0.2s ease;
+} */
+
+/* .chat-input-box button:hover {
+  background-color: #0284c7;
+} */
+
+
+.chat-input-box {
+  position: relative;
+  padding: 12px;
+  background: #fff;
+  border-top: 1px solid #eee;
+  display: flex;
+  flex-direction: column;   /* 세로 배치 */
+  align-items: flex-end;    /* 버튼을 오른쪽 끝으로 */
+  gap: 8px;                 /* textarea와 버튼 사이 간격 */
+  margin-top: 20px; /* ✅ 대화창과 입력창 사이 띄우기 */
 }
 
-.chat-input-box button:hover {
-  background-color: #0284c7;
+/* 입력창 */
+.chat-input-box textarea {
+  width: 100%;
+  height: 200px;          /* ✅ 고정 높이 */
+  min-height: 200px;
+  max-height: 200px;
+  overflow-y: auto;       /* ✅ 텍스트 많으면 스크롤 */
+  border: none;
+  border-radius: 12px;
+  background: #f3f4f6;
+  padding: 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;           /* 크기 조절 금지 */
+  box-sizing: border-box;
 }
+
+/* Send 버튼 */
+.chat-input-box button {
+  height: 40px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  background: #111827;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+}
+
 
 /* Canvas Toolbar */
 .canvas-toolbar {
   position: absolute;
-  bottom: 20px;
+  bottom: 30px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
+  gap: 16px;
   background-color: white;
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 12px 16px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
   z-index: 40;
 }
 
 .toolbar-button {
-  width: 44px;
-  height: 44px;
-  padding: 6px;
+  width: 48px;
+  height: 48px;
+  padding: 8px;
   border: 2px solid transparent;
   background-color: transparent;
   border-radius: 8px;
@@ -428,12 +575,14 @@
 }
 
 .toolbar-button:hover {
-  background-color: #f1f5f9;
+  background-color: #b1b4ff;
+  border-color: #ffffff;
+
 }
 
 .toolbar-button.active {
-  background-color: #e0f2fe;
-  border-color: #38bdf8;
+  background-color: #d8d9ff;
+  border-color: #9a9dff;
 }
 
 /* Canvas Shapes and Text */
@@ -503,4 +652,20 @@
   border-radius: 2px;
   transform: translate(50%, 50%);
   border: 2px solid white;
+}
+
+.connection-path {
+  stroke: #6366f1;       /* 보라색 */
+  stroke-width: 2px;     /* 두께 */
+  stroke-linecap: round; /* 끝 둥글게 */
+  transition: all 0.2s ease;
+}
+
+/* 끝/시작 원 스타일 */
+.connection-dot {
+  fill: #6366f1;         /* 원 내부 색 */
+  stroke-width: 1.5;     /* 테두리 두께 */
+  pointer-events: none;  /* 원은 드래그/클릭 방해 안 하게 */
+  z-index: 9999;      /* 노드보다 항상 위 */
+
 }
