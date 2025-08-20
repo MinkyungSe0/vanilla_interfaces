@@ -1,12 +1,24 @@
 import { useRef, useState, useEffect } from 'react';
+import { callAIApi } from './api.js'; // Make sure the path is correct
 import './App.css';
+
+// --- Helper function for timestamp ---
+const getTimestamp = () => {
+    const d = new Date();
+    const pad = (n) => n.toString().padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
+// --- Simplified Logging Function for Console Only ---
+const logActivity = (description) => {
+    console.log(`[LOG] ${getTimestamp()}: ${description}`);
+};
 
 function App() {
   // --- State and Refs ---
   const canvasRef = useRef(null);
   const chatInputRef = useRef(null);
-  const zoomAnimationFrame = useRef(null);
-  const latestWheelEvent = useRef(null);
+
 
   // --- Canvas & Toolbar State ---
   const [activeTool, setActiveTool] = useState('mouse');
@@ -18,7 +30,6 @@ function App() {
   // --- REFACTORED: API-Ready State Management ---
   const [assetHistory, setAssetHistory] = useState({});
   const [canvasAssetIds, setCanvasAssetIds] = useState([]);
-  
   const [selectedIds, setSelectedIds] = useState([]);
   const [connections, setConnections] = useState([]);
 
@@ -33,81 +44,7 @@ function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
 
-  // --- NEW: MOCK API & CONTEXT HANDLING ---
-  
-  /**
-   * Creates a simple, readable description of a node for the AI's context.
-   * For a real API, you might send the full node object or a more detailed summary.
-   */
-  const getNodePayload = (node) => {
-    if (!node) return null;
-    
-    // This object defines the data structure sent to the API for any given node.
-    const payload = {
-      id: node.id,
-      type: node.type,
-      content: node.content, // Send content for all types
-    };
-
-    // Add type-specific details
-    if (node.type === 'image' && node.file) {
-        // For images, we can send the filename or truncated data
-        payload.fileName = node.file.split('/').pop().split('?')[0].substring(0, 20); 
-    }
-    if (node.type === 'ai-output-image' || node.type === 'ai-output-3d') {
-        payload.source_prompt = node.source_prompt;
-    }
-    if (node.type === 'mix') {
-        payload.input_count = node.inputs.length;
-        payload.input_ids = node.inputs.map(i => i.nodeId);
-    }
-    
-    return payload;
-  };
-
-  /**
-   * Simulates a backend API call. It only handles inquiries about existing nodes.
-   */
-  const mockApiCall = async (payload) => {
-    console.log("Sending Inquiry to Mock API:", payload);
-    await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate network delay
-
-    if (payload.context_nodes.length > 0) {
-      // For each node in the context, create a detailed description string
-      const nodeDescriptions = payload.context_nodes.map(node => {
-        let details = '';
-        switch (node.type) {
-          case 'text':
-            details = `contains text: "${(node.content || '').substring(0, 50)}..."`;
-            break;
-          case 'image':
-            details = `is an image named "${node.fileName || 'unnamed'}"`;
-            break;
-          case 'ai-output-image':
-            details = `is an AI image generated from the prompt: "${node.source_prompt}"`;
-            break;
-          case 'ai-output-3d':
-            details = `is a 3D model generated from the prompt: "${node.source_prompt}"`;
-            break;
-          case 'mix':
-            details = `mixes ${node.input_count} nodes with IDs: ${node.input_ids.join(', ')}`;
-            break;
-          default:
-            details = `is an asset of type ${node.type}`;
-        }
-        return `• Node #${node.id} (${node.type}) ${details}`;
-      }).join('\n'); // Join with newlines for readability
-
-      const mockResponse = `Here's an analysis of the selected nodes:\n${nodeDescriptions}\n\nYou asked: "${payload.prompt}"`;
-      return { message: mockResponse };
-    }
-
-    // Fallback for general chat without context
-    return { message: `I'm a canvas assistant. Select one or more nodes and ask me a question about them.` };
-  };
-
-  // --- REFACTORED: Context-Aware Chat Handler ---
-  const sendChat = async () => {
+  const sendChat = async () => { // Make the function async
     const trimmedInput = chatInput.trim();
     if (trimmedInput === '') return;
 
@@ -116,27 +53,94 @@ function App() {
     setChatMessages((prev) => [...prev, userMessage, { sender: 'bot', text: 'Thinking...', id: tempMessageId }]);
     setChatInput('');
 
-    // 1. Gather Context: Find selected nodes and create their API payloads.
-    const context_nodes = selectedIds.map(id => {
-      const node = assetHistory[id];
-      return getNodePayload(node);
-    }).filter(Boolean); // Filter out any nulls if a node wasn't found
+    // --- NEW: Determine the type of request based on selected nodes ---
+    const selectedNodes = selectedIds.map(id => assetHistory[id]).filter(Boolean);
+    const imageNode = selectedNodes.find(n => 
+      (n.type === 'image' || n.type === 'ai-output-image') && n.file
+    );
 
-    // 2. Construct the API Payload
-    const payload = {
-      prompt: trimmedInput,
-      context_nodes: context_nodes,
-    };
-
-    // 3. Call the API
-    const result = await mockApiCall(payload);
-
-    // 4. Display the API's text response
-    if (result.message) {
-      setChatMessages(prev => prev.map(msg => 
-        msg.id === tempMessageId ? { sender: 'bot', text: result.message } : msg
-      ));
+    if (imageNode) {
+        logActivity(`User prompted in chat about an image: "${trimmedInput}" (data: ${imageNode.file.substring(0, 60)}...)`);
+    } else {
+        logActivity(`User prompted in chat: "${trimmedInput}"`);
     }
+
+    let result;
+    let aiType; // NEW: Define aiType variable
+
+    if (imageNode) {
+      // --- This is an Image-to-Text request ---
+      // We use the image node as context and the chat input as the prompt/question.
+      aiType = 'gemini'; // Gemini is great for vision/text tasks
+
+      // The 'file' property can be a Base64 string or a URL. The API needs Base64.
+      // If it's a URL, we need to fetch it and convert it.
+      let imageBase64 = imageNode.file;
+
+      // Check if the file is a URL (starts with http) instead of a Base64 string
+      if (typeof imageBase64 === 'string' && imageBase64.startsWith('http')) {
+        try {
+            const response = await fetch(imageBase64);
+            const blob = await response.blob();
+            imageBase64 = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        } catch (error) {
+            console.error("Failed to convert image URL to Base64:", error);
+            const botResponse = "Sorry, I had trouble analyzing the image from the URL.";
+            setChatMessages(prev => prev.map(msg =>
+              msg.id === tempMessageId ? { sender: 'bot', text: botResponse } : msg
+            ));
+            logActivity(`App Error: Failed to convert image URL to Base64. ${error.message}`);
+            return;
+        }
+      }
+
+      // --- NEW: Create a contextual prompt for the image ---
+      // The presence of image data is enough context. We just send the user's question directly.
+      const fullPrompt = trimmedInput;
+
+      // console.log("Preparing to send to API...");
+      // console.log("Prompt:", fullPrompt);
+      // console.log("Image Base64 (first 100 chars):", imageBase64.substring(0, 100));
+
+      result = await callAIApi({
+        prompt: fullPrompt, // ✅ Use the new, simple prompt
+        imageBase64: imageBase64,
+        aiType: aiType,
+        outputType: 'text_only'
+      });
+
+    } else {
+      // --- This is a Text-to-Text request ---
+      // We combine the chat input with the content of any selected text node.
+      aiType = 'openai'; // OpenAI is great for chat
+      const textNode = selectedNodes.find(n => n.type === 'text');
+      // const contextPrompt = textNode ? textNode.content : '';
+      // const fullPrompt = `${contextPrompt}\n\nQuestion: ${trimmedInput}`;
+      
+      // --- CORRECTED PROMPT ---
+      // A simple, clear format for providing context.
+      const fullPrompt = textNode 
+          ? `Context: "${textNode.content}"\n\nQuestion: "${trimmedInput}"`
+          : trimmedInput; // If no node is selected, just send the question.
+    
+      result = await callAIApi({
+        prompt: fullPrompt,
+        aiType: aiType,
+        outputType: 'text_only'
+      });
+    }
+
+    // --- Display the API's response ---
+    const botResponse = result.message || result.error || "Sorry, I couldn't get a response.";
+    logActivity(`App responded in chat: "${botResponse.substring(0, 100)}..."`);
+    setChatMessages(prev => prev.map(msg =>
+      msg.id === tempMessageId ? { sender: 'bot', text: botResponse } : msg
+    ));
   };
 
   // --- Helper Functions ---
@@ -167,6 +171,7 @@ function App() {
   // --- Node Management (Manual Creation via Buttons) ---
   
   const addNode = (type) => {
+    logActivity(`User created a "${type}" node.`);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const centerX = (canvas.clientWidth / 2 - offset.x) / scale;
@@ -178,6 +183,7 @@ function App() {
     setCanvasAssetIds(prev => [...prev, id]);
   };
 
+  // NEED TO FIX Multi modal input
   const createMixNode = () => {
     const validSelections = selectedIds
       .map(id => assetHistory[id])
@@ -187,6 +193,8 @@ function App() {
       alert("Select at least two valid input nodes (Text, Image, or AI Image) to create a Mix Node.");
       return;
     }
+    logActivity(`User created a "Mix" node with inputs: [${validSelections.map(n => n.id).join(', ')}]`);
+
     const canvas = canvasRef.current;
     const centerX = (canvas.clientWidth / 2 - offset.x) / scale;
     const centerY = (canvas.clientHeight / 2 - offset.y) / scale;
@@ -202,34 +210,138 @@ function App() {
     ]);
   };
 
-  const generateAINode = (type) => {
+  // new generate node (text to image, image to image)
+  const generateAINode = async (type) => { // Make sure function is async
     if (selectedIds.length === 0) {
-      alert("Please select at least one node before generating.");
+      alert("Please select at least one input node (Text or Image).");
       return;
     }
-    // The placeholder message logic remains the same
-    const messageText = type === 'ai-output-image' ? '🖼️ Generating image result...' : '📦 Generating 3D result...';
-    setChatMessages((prev) => [...prev, { sender: 'bot', text: messageText }]);
 
+    // --- NEW: Look for both text and image nodes that are selected ---
+    const selectedNodes = selectedIds.map(id => assetHistory[id]).filter(Boolean);
+    const textNode = selectedNodes.find(node => node.type === 'text');
+    // --- CORRECTED LINE ---
+    // Look for both original and AI-generated image nodes.
+    const imageNode = selectedNodes.find(node => 
+      (node.type === 'image' || node.type === 'ai-output-image') && node.file
+    );
+    // Check if we have at least one valid input
+    if (!textNode && !imageNode) {
+      alert("Please select a valid Text or Image node to generate from.");
+      return;
+    }
+
+    // --- NEW: Build the prompt and get image data ---
+    const prompt = textNode ? textNode.content : "Create a variation of the provided image."; // A default prompt if only an image is selected
+    // const prompt = textNode ? textNode.content : ""; // Send an empty string if only an image is selected
+    let imageBase64 = imageNode ? imageNode.file : null;
+
+    logActivity(`User initiated generation of "${type}" with prompt: "${prompt}" and image node: ${imageNode ? `${imageNode.id} (data: ${imageBase64.substring(0, 60)}...)` : 'None'}`);
+
+    // This part is important for combined generation.
+    // If the imageNode file is a URL, it must be converted to Base64.
+    if (imageNode && typeof imageBase64 === 'string' && imageBase64.startsWith('http')) {
+      try {
+          // --- NEW: Use a CORS proxy for the fetch call ---
+          const proxyUrl = 'https://corsproxy.io/?';
+          const imageUrl = imageBase64;
+          const response = await fetch(proxyUrl + imageUrl);
+          // --- End of new code ---
+
+          if (!response.ok) {
+            // Throw an error if the proxy or the image server returned an error
+            throw new Error(`Failed to fetch image, status: ${response.status}`);
+          }
+
+          const blob = await response.blob();
+          imageBase64 = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+          });
+      } catch (error) {
+          console.error("Failed to convert image URL for generation:", error);
+          logActivity(`App Error: Could not process image URL for generation. ${error.message}`);
+          alert("Error: Could not process the selected image URL.");
+          return;
+      }
+    }
+
+    // --- NEW: Automatic Model Selection Logic ---
+    let aiType;
+    if (imageNode && textNode) {
+      aiType = 'openai'; 
+    } else if (imageNode) {
+      // Scenario 2: Image to Image
+      aiType = 'openai'; // Example: Using PhotoRoom for image variations
+    } else {
+      // Scenario 1: Text to Image
+      aiType = 'openai'; // Example: Using OpenAI for text-to-image
+    }
+    
+    // For 3D, we always use 'meshy'
+    const outputType = type === 'ai-output-image' ? 'image' : 'model3d';
+    if (outputType === 'model3d') {
+      aiType = 'meshy';
+    }
+
+    // Show a "generating..." message in the chat
+    const messageText = type === 'ai-output-image' ? '🖼️ Generating image...' : '📦 Generating 3D model...';
+    const tempMessageId = Date.now();
+    setChatMessages((prev) => [...prev, { sender: 'bot', text: messageText, id: tempMessageId }]);
+    
+    // Create a placeholder node on the canvas
     const canvas = canvasRef.current;
     if (!canvas) return;
     const centerX = (canvas.clientWidth / 2 - offset.x) / scale;
     const centerY = (canvas.clientHeight / 2 - offset.y) / scale;
     const id = getNextNodeId();
-    const newNode = { id, type, x: centerX, y: centerY, content: `Mock ${type} result`, file: null, source_prompt: 'Generated via button' };
+    const newNode = { id, type, x: centerX, y: centerY, content: `Generating...`, file: null, source_prompt: prompt };
 
     setAssetHistory(prev => ({...prev, [id]: newNode}));
     setCanvasAssetIds(prev => [...prev, id]);
-    
-    const validSourceNodes = selectedIds.filter(id => {
-      const node = assetHistory[id];
-      return node && node.type !== 'ai-output-3d';
-    });
-
     setConnections((prev) => [
       ...prev,
-      ...validSourceNodes.map((selId) => ({ from: selId, to: newNode.id })),
+      ...selectedIds.map((selId) => ({ from: selId, to: newNode.id })),
     ]);
+
+    // --- NEW: Decide what to send to the API ---
+    //const outputType = type === 'ai-output-image' ? 'image' : 'model3d';
+    const result = await callAIApi({
+        prompt: prompt,
+        imageBase64: imageBase64, // Pass the image data (will be null if no image is selected)
+        aiType: aiType, // This changes based on the API's requirement
+        outputType: outputType
+    });
+
+    // Handle the API result (this part remains the same)
+    if (result && result.s3Details && result.s3Details.url) {
+      const successMessage = `App successfully generated "${type}" node #${id}.`;
+      logActivity(successMessage);
+      setAssetHistory(prev => ({
+        ...prev,
+        [id]: { ...prev[id], content: `Generated from : "${prompt.substring(0, 20)}..."`, file: result.s3Details.url }
+      }));
+      setChatMessages(prev => prev.map(msg => 
+          msg.id === tempMessageId ? { sender: 'bot', text: 'Asset generated successfully!' } : msg
+      ));
+    } else {
+      const errorMessage = result.error || "Failed to generate asset.";
+      logActivity(`App Error during generation: ${errorMessage}`);
+      setAssetHistory(prev => ({
+        ...prev,
+        [id]: { ...prev[id], content: `Error: ${errorMessage}` }
+      }));
+      setChatMessages(prev => prev.map(msg => 
+          msg.id === tempMessageId ? { sender: 'bot', text: `Error: ${errorMessage}` } : msg
+      ));
+    }
+  };
+  
+  const handleToolChange = (tool) => {
+    logActivity(`User changed tool to "${tool}".`);
+    setActiveTool(tool);
   };
 
   // --- Canvas Interaction Handlers (CORRECTED) ---
@@ -613,32 +725,56 @@ function App() {
                             type="file" accept="image/*"
                             style={{ marginTop: '0.5rem' }}
                             onChange={(e) => {
-                                const file = e.target.files[0];
-                                if (file) {
-                                    const reader = new FileReader();
-                                    reader.onload = (event) => {
-                                        setAssetHistory(prev => ({
-                                            ...prev,
-                                            [node.id]: {...prev[node.id], file: event.target.result }
-                                        }));
-                                    };
-                                    reader.readAsDataURL(file);
+                              const file = e.target.files[0];
+                              if (file) {
+                                // --- NEW: Add the file size check here ---
+                                const maxSizeInBytes = 3 * 1024 * 1024; // 3 MB
+                                if (file.size > maxSizeInBytes) {
+                                  alert("Error: Image file is too large. Please select a file smaller than 3 MB.");
+                                  e.target.value = null; // Clear the file input
+                                  return; // Stop the function
                                 }
+                                // --- End of new code ---
+
+                                // If the file is small enough, proceed as normal
+                                const reader = new FileReader();
+                                reader.onload = (event) => {
+                                  setAssetHistory(prev => ({
+                                    ...prev,
+                                    [node.id]: {...prev[node.id], file: event.target.result }
+                                  }));
+                                };
+                                reader.readAsDataURL(file);
+                              }
                             }}
                           />
                         </>
                     )}
                     {node.type === 'ai-output-image' && (
+                      <a 
+                        href={node.file} 
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()} // Prevents node drag interference
+                      >
                         <div className="ai-placeholder">
                           {node.file ? <img src={node.file} alt={node.content} className="node-image-preview"/> : <span>🖼️</span>}
                           <small>{node.content}</small>
                         </div>
+                      </a>
                     )}
-                     {node.type === 'ai-output-3d' && (
+                    {node.type === 'ai-output-3d' && (
+                      <a 
+                        href={node.file} 
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="ai-placeholder">
                             <span>📦</span>
                             <small>{node.content}</small>
                         </div>
+                      </a>
                     )}
                     {node.type === 'mix' && (
                       <div className="mix-node-inputs">
