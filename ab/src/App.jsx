@@ -671,7 +671,6 @@ function App() {
                 accept="image/*"
                 multiple 
               />
-              
               <textarea
                 ref={chatInputRef}
                 value={chatInput}
@@ -690,6 +689,7 @@ function App() {
                 <button className="attachment-button" onClick={() => fileInputRef.current.click()}>📎</button>
                 <button className="send-button" onClick={sendChat}>Send</button>
               </div>
+
             </div>
           </div>
         </div>

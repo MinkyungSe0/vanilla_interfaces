@@ -1,12 +1,77 @@
 import { useRef, useState, useEffect } from 'react';
+import { callAIApi } from './api.js'; // Make sure the path is correct
 import './App.css';
+
+// --- Helper function for timestamp ---
+const getTimestamp = () => {
+    const d = new Date();
+    const pad = (n) => n.toString().padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
+// Add this new helper function at the top of the file
+const convertToRgbaPng = (imageSrc) => {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "Anonymous"; // Important for images from URLs
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            // Exporting from canvas as a PNG automatically creates an RGBA image
+            resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = (err) => reject(err);
+        img.src = imageSrc;
+    });
+};
+
+// Add this function right below convertToRgbaPng
+const createOpaqueMask = (imageSrc) => {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "Anonymous";
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            const maskCanvas = document.createElement('canvas');
+            const maskCtx = maskCanvas.getContext('2d');
+            maskCanvas.width = canvas.width;
+            maskCanvas.height = canvas.height;
+            const maskImageData = maskCtx.createImageData(canvas.width, canvas.height);
+
+            for (let i = 0; i < imageData.data.length; i += 4) {
+                const alpha = imageData.data[i + 3];
+                if (alpha > 0) { // If the pixel is not fully transparent
+                    maskImageData.data[i + 3] = 255; // Make mask pixel fully opaque
+                }
+            }
+            
+            maskCtx.putImageData(maskImageData, 0, 0);
+            resolve(maskCanvas.toDataURL('image/png'));
+        };
+        img.onerror = (err) => reject(err);
+        img.src = imageSrc;
+    });
+};
+
+// --- Simplified Logging Function for Console Only ---
+const logActivity = (description) => {
+    console.log(`[LOG] ${getTimestamp()}: ${description}`);
+};
 
 function App() {
   // --- State and Refs ---
   const canvasRef = useRef(null);
   const chatInputRef = useRef(null);
-  const zoomAnimationFrame = useRef(null);
-  const latestWheelEvent = useRef(null);
+
 
   // --- Canvas & Toolbar State ---
   const [activeTool, setActiveTool] = useState('mouse');
@@ -18,7 +83,6 @@ function App() {
   // --- REFACTORED: API-Ready State Management ---
   const [assetHistory, setAssetHistory] = useState({});
   const [canvasAssetIds, setCanvasAssetIds] = useState([]);
-  
   const [selectedIds, setSelectedIds] = useState([]);
   const [connections, setConnections] = useState([]);
 
@@ -33,81 +97,7 @@ function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
 
-  // --- NEW: MOCK API & CONTEXT HANDLING ---
-  
-  /**
-   * Creates a simple, readable description of a node for the AI's context.
-   * For a real API, you might send the full node object or a more detailed summary.
-   */
-  const getNodePayload = (node) => {
-    if (!node) return null;
-    
-    // This object defines the data structure sent to the API for any given node.
-    const payload = {
-      id: node.id,
-      type: node.type,
-      content: node.content, // Send content for all types
-    };
-
-    // Add type-specific details
-    if (node.type === 'image' && node.file) {
-        // For images, we can send the filename or truncated data
-        payload.fileName = node.file.split('/').pop().split('?')[0].substring(0, 20); 
-    }
-    if (node.type === 'ai-output-image' || node.type === 'ai-output-3d') {
-        payload.source_prompt = node.source_prompt;
-    }
-    if (node.type === 'mix') {
-        payload.input_count = node.inputs.length;
-        payload.input_ids = node.inputs.map(i => i.nodeId);
-    }
-    
-    return payload;
-  };
-
-  /**
-   * Simulates a backend API call. It only handles inquiries about existing nodes.
-   */
-  const mockApiCall = async (payload) => {
-    console.log("Sending Inquiry to Mock API:", payload);
-    await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate network delay
-
-    if (payload.context_nodes.length > 0) {
-      // For each node in the context, create a detailed description string
-      const nodeDescriptions = payload.context_nodes.map(node => {
-        let details = '';
-        switch (node.type) {
-          case 'text':
-            details = `contains text: "${(node.content || '').substring(0, 50)}..."`;
-            break;
-          case 'image':
-            details = `is an image named "${node.fileName || 'unnamed'}"`;
-            break;
-          case 'ai-output-image':
-            details = `is an AI image generated from the prompt: "${node.source_prompt}"`;
-            break;
-          case 'ai-output-3d':
-            details = `is a 3D model generated from the prompt: "${node.source_prompt}"`;
-            break;
-          case 'mix':
-            details = `mixes ${node.input_count} nodes with IDs: ${node.input_ids.join(', ')}`;
-            break;
-          default:
-            details = `is an asset of type ${node.type}`;
-        }
-        return `• Node #${node.id} (${node.type}) ${details}`;
-      }).join('\n'); // Join with newlines for readability
-
-      const mockResponse = `Here's an analysis of the selected nodes:\n${nodeDescriptions}\n\nYou asked: "${payload.prompt}"`;
-      return { message: mockResponse };
-    }
-
-    // Fallback for general chat without context
-    return { message: `I'm a canvas assistant. Select one or more nodes and ask me a question about them.` };
-  };
-
-  // --- REFACTORED: Context-Aware Chat Handler ---
-  const sendChat = async () => {
+  const sendChat = async () => { // Make the function async
     const trimmedInput = chatInput.trim();
     if (trimmedInput === '') return;
 
@@ -116,27 +106,95 @@ function App() {
     setChatMessages((prev) => [...prev, userMessage, { sender: 'bot', text: 'Thinking...', id: tempMessageId }]);
     setChatInput('');
 
-    // 1. Gather Context: Find selected nodes and create their API payloads.
-    const context_nodes = selectedIds.map(id => {
-      const node = assetHistory[id];
-      return getNodePayload(node);
-    }).filter(Boolean); // Filter out any nulls if a node wasn't found
+    // --- UPDATED: Always use Gemini for chat ---
+    const aiType = 'gemini'; 
+    let result;
 
-    // 2. Construct the API Payload
-    const payload = {
-      prompt: trimmedInput,
-      context_nodes: context_nodes,
-    };
+    // --- NEW: Determine the type of request based on selected nodes ---
+    const selectedNodes = selectedIds.map(id => assetHistory[id]).filter(Boolean);
+    const imageNode = selectedNodes.find(n => 
+      (n.type === 'image' || n.type === 'ai-output-image') && n.file
+    );
 
-    // 3. Call the API
-    const result = await mockApiCall(payload);
-
-    // 4. Display the API's text response
-    if (result.message) {
-      setChatMessages(prev => prev.map(msg => 
-        msg.id === tempMessageId ? { sender: 'bot', text: result.message } : msg
-      ));
+    if (imageNode) {
+        logActivity(`User prompted in chat about an image: "${trimmedInput}" (data: ${imageNode.file.substring(0, 60)}...)`);
+    } else {
+        logActivity(`User prompted in chat: "${trimmedInput}"`);
     }
+
+    if (imageNode) {
+      // --- This is an Image-to-Text request ---
+      // We use the image node as context and the chat input as the prompt/question.
+      // The 'file' property can be a Base64 string or a URL. The API needs Base64.
+      // If it's a URL, we need to fetch it and convert it.
+      let imageBase64 = imageNode.file;
+
+      // Check if the file is a URL (starts with http) instead of a Base64 string
+      if (typeof imageBase64 === 'string' && imageBase64.startsWith('http')) {
+        try {
+            const response = await fetch(imageBase64);
+            const blob = await response.blob();
+            if (!response.ok) throw new Error(`Failed to fetch image, status: ${response.status}`);
+            imageBase64 = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        } catch (error) {
+            console.error("Failed to convert image URL to Base64:", error);
+            const botResponse = "Sorry, I had trouble analyzing the image from the URL.";
+            setChatMessages(prev => prev.map(msg =>
+              msg.id === tempMessageId ? { sender: 'bot', text: botResponse } : msg
+            ));
+            logActivity(`App Error: Failed to convert image URL to Base64. ${error.message}`);
+            return;
+        }
+      }
+
+      // Ensure the image is in a format the API can handle.
+      if (imageBase64) {
+          try {
+              console.log("Converting chat image to RGBA PNG...");
+              imageBase64 = await convertToRgbaPng(imageBase64);
+              console.log("Chat image conversion successful.");
+          } catch (error) {
+              console.error("Failed to convert chat image to RGBA PNG:", error);
+              alert("Could not process the selected image for analysis.");
+              return; // Stop if conversion fails
+          }
+      }
+
+    // --- CORRECT: Explicitly add the operationType ---
+    result = await callAIApi({ 
+        prompt: trimmedInput, 
+        imageBase64, 
+        aiType, 
+        outputType: 'text_only',
+        operationType: 'analyze', // Add this line
+        requestType: 'image2text' // <-- ADD THIS LINE
+    });
+
+    } else {
+      const textNode = selectedNodes.find(n => n.type === 'text');
+      const fullPrompt = textNode 
+          ? `Based on the following context: "${textNode.content}". Please answer this question: "${trimmedInput}"`
+          : trimmedInput;
+      
+      result = await callAIApi({ 
+        prompt: fullPrompt, 
+        aiType, 
+        outputType: 'text_only',
+        requestType: 'text2text' // <-- Sends the correct requestType
+      });
+    }
+
+    // --- Display the API's response ---
+    const botResponse = result.message || result.error || "Sorry, I couldn't get a response.";
+    logActivity(`App responded in chat: "${botResponse.substring(0, 100)}..."`);
+    setChatMessages(prev => prev.map(msg =>
+      msg.id === tempMessageId ? { sender: 'bot', text: botResponse } : msg
+    ));
   };
 
   // --- Helper Functions ---
@@ -167,6 +225,7 @@ function App() {
   // --- Node Management (Manual Creation via Buttons) ---
   
   const addNode = (type) => {
+    logActivity(`User created a "${type}" node.`);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const centerX = (canvas.clientWidth / 2 - offset.x) / scale;
@@ -178,6 +237,7 @@ function App() {
     setCanvasAssetIds(prev => [...prev, id]);
   };
 
+  // NEED TO FIX Multi modal input
   const createMixNode = () => {
     const validSelections = selectedIds
       .map(id => assetHistory[id])
@@ -187,6 +247,8 @@ function App() {
       alert("Select at least two valid input nodes (Text, Image, or AI Image) to create a Mix Node.");
       return;
     }
+    logActivity(`User created a "Mix" node with inputs: [${validSelections.map(n => n.id).join(', ')}]`);
+
     const canvas = canvasRef.current;
     const centerX = (canvas.clientWidth / 2 - offset.x) / scale;
     const centerY = (canvas.clientHeight / 2 - offset.y) / scale;
@@ -202,34 +264,149 @@ function App() {
     ]);
   };
 
-  const generateAINode = (type) => {
+  const generateAINode = async (type) => {
     if (selectedIds.length === 0) {
-      alert("Please select at least one node before generating.");
+      alert("Please select at least one input node (Text or Image).");
       return;
     }
-    // The placeholder message logic remains the same
-    const messageText = type === 'ai-output-image' ? '🖼️ Generating image result...' : '📦 Generating 3D result...';
-    setChatMessages((prev) => [...prev, { sender: 'bot', text: messageText }]);
 
+    const selectedNodes = selectedIds.map(id => assetHistory[id]).filter(Boolean);
+    const textNode = selectedNodes.find(node => node.type === 'text');
+    const imageNode = selectedNodes.find(node =>
+      (node.type === 'image' || node.type === 'ai-output-image') && node.file
+    );
+
+    if (!textNode && !imageNode) {
+      alert("Please select a valid Text or Image node to generate from.");
+      return;
+    }
+
+    let imageBase64 = imageNode ? imageNode.file : null;
+    const userPrompt = textNode ? textNode.content : "Create a detailed variation of the provided image.";
+
+    // --- 1. PROMPT ENHANCEMENT & PARAMETER DEFINITION ---
+    const enhancement = "Please generate a professional product photograph of a single product with a clean white background. The product should be positioned at a three-quarter view. Ensure the lighting is even and the focus is sharp.";
+    const fullPrompt = `${userPrompt}. ${enhancement}`;
+    
+    logActivity(`User initiated generation of "${type}" with prompt: "${fullPrompt}"`);
+
+    const outputType = 'image'; // We are only generating images in this function now
+    let aiType;
+    let operationType;
+    let requestType = imageBase64 ? 'image2image' : 'text2image';
+
+    if (imageBase64 && textNode) {
+      operationType = 'edit';
+      aiType = 'openai'; // Edit operations require OpenAI and masking
+    } else {
+      operationType = imageBase64 ? 'variation' : 'generate';
+      aiType = 'gemini'; // Variations and text-to-image will use Gemini
+    }
+
+    // --- 2. CREATE PLACEHOLDER UI ---
+    const tempMessageId = Date.now();
+    setChatMessages((prev) => [...prev, { sender: 'bot', text: `🖼️ Generating ${operationType}...`, id: tempMessageId }]);
     const canvas = canvasRef.current;
     if (!canvas) return;
     const centerX = (canvas.clientWidth / 2 - offset.x) / scale;
     const centerY = (canvas.clientHeight / 2 - offset.y) / scale;
     const id = getNextNodeId();
-    const newNode = { id, type, x: centerX, y: centerY, content: `Mock ${type} result`, file: null, source_prompt: 'Generated via button' };
-
+    const newNode = { id, type, x: centerX, y: centerY, content: 'Generating...', file: null, source_prompt: userPrompt };
     setAssetHistory(prev => ({...prev, [id]: newNode}));
     setCanvasAssetIds(prev => [...prev, id]);
-    
-    const validSourceNodes = selectedIds.filter(id => {
-      const node = assetHistory[id];
-      return node && node.type !== 'ai-output-3d';
+    setConnections((prev) => [...prev, ...selectedIds.map((selId) => ({ from: selId, to: newNode.id }))]);
+
+    // --- 3. PREPARE IMAGE DATA AND MASK (IF NEEDED) ---
+    let finalImageBase64 = imageBase64;
+    let maskBase64 = null;
+
+    try {
+      if (imageNode && typeof finalImageBase64 === 'string' && finalImageBase64.startsWith('http')) {
+        const proxyUrl = 'https://corsproxy.io/?';
+        const response = await fetch(proxyUrl + finalImageBase64);
+        if (!response.ok) throw new Error(`Failed to fetch image: ${response.status}`);
+        const blob = await response.blob();
+        finalImageBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      // ** AUTOMATIC TWO-STEP PROCESS FOR 'EDIT' **
+      if (operationType === 'edit') {
+        console.log("Step 1: Removing background via PhotoRoom to create mask...");
+        const bgRemovalResult = await callAIApi({
+          imageBase64: finalImageBase64,
+          aiType: 'photoroom',
+          outputType: 'image',
+          operationType: 'generate',
+          prompt: prompt, // Pass a simple prompt
+          requestType: 'image2image'
+        });
+        
+        // --- ADD THIS LINE TO DEBUG ---
+        console.log("Raw PhotoRoom API Response:", bgRemovalResult);
+
+        let subjectOnlyImageBase64;
+        if (bgRemovalResult?.imageData) {
+          subjectOnlyImageBase64 = bgRemovalResult.imageData.startsWith('data:image') 
+              ? bgRemovalResult.imageData 
+              : `data:image/png;base64,${bgRemovalResult.imageData}`;
+        } else {
+          throw new Error('Background removal did not return a valid image.');
+        }
+
+        console.log("Step 2: Creating precise mask from cutout...");
+        maskBase64 = await createOpaqueMask(subjectOnlyImageBase64);
+        
+        console.log("Ensuring original image is in RGBA format for OpenAI...");
+        finalImageBase64 = await convertToRgbaPng(finalImageBase64);
+      }
+
+    } catch (error) {
+       console.error("Failed during image preparation:", error);
+       const errorMessage = `Generation failed: ${error.message}`;
+       setAssetHistory(prev => ({...prev, [id]: { ...prev[id], content: `Error: ${errorMessage}` }}));
+       setChatMessages(prev => prev.map(msg => msg.id === tempMessageId ? { sender: 'bot', text: errorMessage } : msg));
+       return;
+    }
+
+    // --- 4. FINAL API CALL ---
+    const result = await callAIApi({
+      prompt: fullPrompt,
+      imageBase64: finalImageBase64,
+      aiType,
+      outputType,
+      operationType,
+      maskBase64,
+      requestType
     });
 
-    setConnections((prev) => [
-      ...prev,
-      ...validSourceNodes.map((selId) => ({ from: selId, to: newNode.id })),
-    ]);
+    // --- 5. HANDLE RESULT ---
+    let imageUrl = null;
+    if (result?.s3Details?.url) {
+      imageUrl = result.s3Details.url;
+    } else if (result?.imageData) {
+      imageUrl = result.imageData;
+    }
+
+    if (imageUrl) {
+        logActivity(`App successfully generated node #${id}.`);
+        setAssetHistory(prev => ({ ...prev, [id]: { ...prev[id], content: `Generated from: "${userPrompt.substring(0, 20)}..."`, file: imageUrl }}));
+        setChatMessages(prev => prev.map(msg => msg.id === tempMessageId ? { sender: 'bot', text: 'Asset generated successfully!' } : msg));
+    } else {
+        const errorMessage = result.error || "Failed to generate asset.";
+        logActivity(`App Error: ${errorMessage}`);
+        setAssetHistory(prev => ({ ...prev, [id]: { ...prev[id], content: `Error: ${errorMessage}` }}));
+        setChatMessages(prev => prev.map(msg => msg.id === tempMessageId ? { sender: 'bot', text: `Error: ${errorMessage}` } : msg));
+    }
+  };
+  
+  const handleToolChange = (tool) => {
+    logActivity(`User changed tool to "${tool}".`);
+    setActiveTool(tool);
   };
 
   // --- Canvas Interaction Handlers (CORRECTED) ---
@@ -550,9 +727,11 @@ function App() {
                     const toX = toNode.x -1;
                     const toY = toNode.y + 40;
                     const pathData = getCurvePath(fromX, fromY, toX, toY);
-                    return (<> <path key={`path-${index}`} d={pathData} fill="none" className="connection-path" /> 
-                    {/* 시작점 원 */} <circle key={`start-${index}`} cx={fromX} cy={fromY} r="4"className="connection-dot" />
-                    {/* 끝점 원 */} <circle key={`end-${index}`} cx={toX} cy={toY} r="4" className="connection-dot" /> </> );
+                    return (<g key={`conn-${index}`}> 
+                        <path d={pathData} fill="none" className="connection-path" /> 
+                        <circle cx={fromX} cy={fromY} r="4" className="connection-dot" />
+                        <circle cx={toX} cy={toY} r="4" className="connection-dot" /> 
+                    </g>);
                   })}
               </svg>
               
@@ -613,32 +792,56 @@ function App() {
                             type="file" accept="image/*"
                             style={{ marginTop: '0.5rem' }}
                             onChange={(e) => {
-                                const file = e.target.files[0];
-                                if (file) {
-                                    const reader = new FileReader();
-                                    reader.onload = (event) => {
-                                        setAssetHistory(prev => ({
-                                            ...prev,
-                                            [node.id]: {...prev[node.id], file: event.target.result }
-                                        }));
-                                    };
-                                    reader.readAsDataURL(file);
+                              const file = e.target.files[0];
+                              if (file) {
+                                // --- NEW: Add the file size check here ---
+                                const maxSizeInBytes = 3 * 1024 * 1024; // 3 MB
+                                if (file.size > maxSizeInBytes) {
+                                  alert("Error: Image file is too large. Please select a file smaller than 3 MB.");
+                                  e.target.value = null; // Clear the file input
+                                  return; // Stop the function
                                 }
+                                // --- End of new code ---
+
+                                // If the file is small enough, proceed as normal
+                                const reader = new FileReader();
+                                reader.onload = (event) => {
+                                  setAssetHistory(prev => ({
+                                    ...prev,
+                                    [node.id]: {...prev[node.id], file: event.target.result }
+                                  }));
+                                };
+                                reader.readAsDataURL(file);
+                              }
                             }}
                           />
                         </>
                     )}
                     {node.type === 'ai-output-image' && (
+                      <a 
+                        href={node.file} 
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()} // Prevents node drag interference
+                      >
                         <div className="ai-placeholder">
                           {node.file ? <img src={node.file} alt={node.content} className="node-image-preview"/> : <span>🖼️</span>}
                           <small>{node.content}</small>
                         </div>
+                      </a>
                     )}
-                     {node.type === 'ai-output-3d' && (
+                    {node.type === 'ai-output-3d' && (
+                      <a 
+                        href={node.file} 
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="ai-placeholder">
                             <span>📦</span>
                             <small>{node.content}</small>
                         </div>
+                      </a>
                     )}
                     {node.type === 'mix' && (
                       <div className="mix-node-inputs">
