@@ -5,6 +5,7 @@ function App() {
   // --- State and Refs ---
   const canvasRef = useRef(null);
   const chatInputRef = useRef(null);
+  const fileInputRef = useRef(null); // <-- ADD THIS REF
   const zoomAnimationFrame = useRef(null);
   const latestWheelEvent = useRef(null);
 
@@ -31,6 +32,33 @@ function App() {
   // Chat State
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
+  const [chatImageAttachments, setChatImageAttachments] = useState([]); 
+
+  // --- MODIFIED: Function now handles multiple files ---
+  const handleImageAttachment = (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+
+    const fileReadPromises = files.map(file => {
+      return new Promise((resolve, reject) => {
+        if (file.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.onload = (event) => resolve(event.target.result);
+          reader.onerror = (error) => reject(error);
+          reader.readAsDataURL(file);
+        } else {
+          resolve(null); // Ignore non-image files
+        }
+      });
+    });
+
+    Promise.all(fileReadPromises).then(dataUrls => {
+      // Add the newly read files to the existing array of attachments
+      setChatImageAttachments(prev => [...prev, ...dataUrls.filter(Boolean)]);
+    });
+
+    e.target.value = null; // Clear the input value
+  };
 
   // --- NEW: MOCK API & CONTEXT HANDLING ---
 
@@ -42,6 +70,15 @@ function App() {
   const mockApiCall = async (payload) => {
     console.log("Sending to Mock API:", payload);
     await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate network delay
+
+    // --- ADD THIS BLOCK AT THE TOP ---
+    // MODIFIED: Check for an array of attachments
+    if (payload.image_attachments && payload.image_attachments.length > 0) {
+      return { 
+        new_assets: [], 
+        message: `[Mock analysis of the ${payload.image_attachments.length} uploaded image(s)]: You asked "${payload.prompt}".` 
+      };
+    }
 
     // REVISED: Check for commands anywhere in the prompt, not just at the start
     const imageCommandMatch = payload.prompt.match(/@(\d*)image/); 
@@ -84,9 +121,7 @@ function App() {
       // Get the IDs of ALL selected assets
       const selectedIds = payload.context_assets.map(asset => asset.asset_id);
       const idsString = selectedIds.join(', '); // Create a comma-separated list of IDs
-
       const mockResponse = `This is a mock AI description for the ${payload.context_assets.length} selected asset(s) with IDs: ${idsString}. You asked: "${payload.prompt}".`;
-      
       // Return a MESSAGE, not a new asset.
       return { new_assets: [], message: mockResponse };
     }
@@ -99,11 +134,13 @@ function App() {
    * Central chat handler that builds context and calls the API.
    */
   const sendChat = async () => {
+    // MODIFIED: Check for input or attachment
     const trimmedInput = chatInput.trim();
-    if (trimmedInput === '') return;
+    if (trimmedInput === '' && !chatImageAttachment) return;
 
-    // Add user message to chat UI immediately
-    const userMessage = { sender: 'user', text: trimmedInput };
+    // --- MODIFY THIS LINE ---
+    // MODIFIED: Pass the entire attachments array
+    const userMessage = { sender: 'user', text: trimmedInput, attachments: chatImageAttachments };
     const tempMessageId = Date.now();
     setChatMessages((prev) => [...prev, userMessage, { sender: 'bot', text: 'Thinking...', id: tempMessageId }]);
     setChatInput('');
@@ -112,11 +149,14 @@ function App() {
     const selectedIds = [...selectedImageIds, ...selectedModel3DIds];
     const context_assets = selectedIds.map(id => assetHistory[id]).filter(Boolean);
 
-    // 2. Construct the Contextual Payload
+    // 2. MODIFIED: Construct the Contextual Payload with image attachment
     const contextualPayload = {
       prompt: trimmedInput,
       context_assets: context_assets,
+      image_attachments: chatImageAttachments, // Pass the array
     };
+
+    setChatImageAttachments([]); // Clear the preview array
 
     // 3. Make the single, unified API Call
     const result = await mockApiCall(contextualPayload);
@@ -401,8 +441,6 @@ function App() {
                     left: asset.x, top: asset.y,
                     width: asset.width, height: asset.height,
                     pointerEvents: 'auto',
-                    backgroundImage: `url(${asset.file_url})`, // Use the image from the URL
-                    backgroundSize: 'cover',
                   }}
                   onMouseDown={(e) => {
                     e.stopPropagation();
@@ -411,6 +449,18 @@ function App() {
                     );
                   }}
                 >
+                  {/* --- NEW: Background image div --- */}
+                  <div 
+                    className="placeholder-background"
+                    style={{ backgroundImage: `url(${asset.file_url})` }}
+                  ></div>
+                  {/* --- NEW: Content div --- */}
+                  <div className="placeholder-content">
+                      <span>🖼️</span>
+                      <p>{asset.asset_type}</p>
+                      <small title={asset.source_prompt}>{asset.source_prompt}</small>
+                  </div>
+
                   <button
                     className="close-button"
                     onClick={(e) => {
@@ -586,26 +636,61 @@ function App() {
           <div className="chat-messages">
             {chatMessages.map((msg, idx) => (
               <div key={idx} className={`chat-message ${msg.sender === 'user' ? 'user' : 'bot'}`}>
-                {msg.text}
+                {/* MODIFIED: Render multiple attachments */}
+                {msg.attachments && msg.attachments.length > 0 && (
+                  <div className="chat-message-attachments-container">
+                    {msg.attachments.map((attachment, index) => (
+                      <img key={index} src={attachment} alt={`User attachment ${index + 1}`} className="chat-message-image" />
+                    ))}
+                  </div>
+                )}
+                {msg.text && <div>{msg.text}</div>}
               </div>
             ))}
           </div>
+
           <div className="chat-input-box">
-            <textarea
-              ref={chatInputRef}
-              value={chatInput}
-              placeholder="1. '@image', '@2image', '@3image' to generate image... 2. '@3d' to generate 3d... 3. Select an asset and type a command..."
-              onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  sendChat();
-                }
-              }}
-              rows={1}
-              className="chat-textarea"
-            />
-            <button onClick={sendChat}>Send</button>
+            {/* MODIFIED: Render multiple previews */}
+            {chatImageAttachments.length > 0 && (
+              <div className="chat-attachment-preview-container">
+                {chatImageAttachments.map((imageSrc, index) => (
+                  <div key={index} className="chat-attachment-preview">
+                    <img src={imageSrc} alt={`Preview ${index + 1}`} />
+                    <button onClick={() => setChatImageAttachments(prev => prev.filter((_, i) => i !== index))} className="remove-attachment-btn">×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="chat-input-controls">
+              {/* MODIFIED: Add 'multiple' attribute to file input */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleImageAttachment}
+                style={{ display: 'none' }}
+                accept="image/*"
+                multiple 
+              />
+              
+              <textarea
+                ref={chatInputRef}
+                value={chatInput}
+                placeholder="Ask a question or type a command..."
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendChat();
+                  }
+                }}
+                rows={1}
+                className="chat-textarea"
+              />
+              <div className="chat-buttons-row">
+                <button className="attachment-button" onClick={() => fileInputRef.current.click()}>📎</button>
+                <button className="send-button" onClick={sendChat}>Send</button>
+              </div>
+            </div>
           </div>
         </div>
 

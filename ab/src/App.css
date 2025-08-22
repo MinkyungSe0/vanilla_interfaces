@@ -3,6 +3,8 @@
   margin: 0;
 }
 
+/* 진행중 */
+
 .app-container {
   font-family: Arial, sans-serif;
   height: 100vh;
@@ -13,15 +15,8 @@
   padding: 0;
 }
 
-.app-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 60px;
-  background-color: #1e293b;
-  color: white;
-  padding: 0 1rem;
-}
+.app-header { display: none; }
+
 
 .header-right .save-button {
   background-color: #1e293b;
@@ -44,7 +39,6 @@
   flex: 1;
   height: 100%;
   overflow: hidden;
-  position: relative; /* Needed for positioning children like chat and toolbar */
 }
 
 /* The scrollable + pannable main area */
@@ -52,14 +46,14 @@
   flex: 1;
   position: relative;
   overflow: hidden;
-  background-color: white;
-  background-image:
-    linear-gradient(to right, #e0e0e0 1px, transparent 1px),
-    linear-gradient(to bottom, #e0e0e0 1px, transparent 1px);
-  background-repeat: repeat;
-  background-size: 40px 40px;
+  cursor: auto;
+  background-color: #ededed;
+  background-image: radial-gradient(#c4c8cd 1.5px, transparent 1px); /* ë„íŠ¸ ìƒ‰ */
+  background-size: 20px 20px; /* ë„íŠ¸ ê°„ê²© */
+  background-position: 0px 0px; /* This will be overridden dynamically in JS */
   will-change: background-position, background-size;
 }
+
 
 .canvas-content-wrapper {
   position: relative;
@@ -77,6 +71,17 @@
   user-select: none;
 }
 
+.canvas-label::before {
+  content: "Agentic\A Prompt-based\A Interface"; /* \A = 줄바꿈 */
+  white-space: pre;    /* ✅ 줄바꿈 활성화 */
+  display: block;
+  font-size: 1.8rem;
+  font-weight: bold;
+  line-height: 1.4;
+  color: #1e293b;      /* 필요시 색상 조정 */
+  margin-bottom: 12px;
+}
+
 .canvas-label h2 {
   margin: 0;
   font-size: 1.5rem;
@@ -89,22 +94,48 @@
 }
 
 .canvas-image-placeholder {
- position: absolute;
- border: 2px dashed #d1d5db;
- background-color: #f3f4f6;
- display: flex;
- align-items: center;
- justify-content: center;
- cursor: grab;
- z-index: 1; /* Ensure it's under other interactive elements */
+  position: absolute;
+  border: 2px dashed #d1d5db;
+  background-color: #f3f4f6;
+  display: flex; /* This can remain flex for alignment */
+  align-items: center;
+  justify-content: center;
+  cursor: pointer; /* Changed from grab as it is not draggable */
+  z-index: 1;
+  overflow: hidden; /* Add this to contain the background */
+  border-radius: 8px; /* Add this for softer corners */
 }
 
+/* --- NEW: Style for the background image layer --- */
+.placeholder-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  transition: opacity 0.2s ease-in-out;
+  opacity: 0.2; /* Make the background dimmer by default */
+}
+
+/* --- MODIFIED: Ensure content is visible and interactive --- */
 .canvas-image-placeholder .placeholder-content {
- display: flex;
- flex-direction: column;
- align-items: center;
- justify-content: center;
- color: #6b7280;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #374151; /* Darker text for better visibility */
+  z-index: 2; /* Ensure content is above the background */
+  text-shadow: 0 0 5px white; /* Add a subtle shadow to make text pop */
+  padding: 1rem;
+  text-align: center;
+}
+
+/* --- NEW: Make the background image more visible on hover or selection --- */
+.canvas-image-placeholder:hover .placeholder-background,
+.canvas-image-placeholder.selected .placeholder-background {
+  opacity: 1;
 }
 
 .canvas-image-placeholder .placeholder-content span {
@@ -215,106 +246,242 @@
 
 /* Chat Panel */
 .chat-panel {
-  position: absolute;
-  top: 0; /* Align to the top of app-body */
+  position: fixed;
+  top: 0;
   bottom: 0;
   right: 0;
-  width: 600px; /* A more reasonable default width */
-  background-color: #f8fafc;
-  border-left: 1px solid #e2e8f0;
+  width: 600px;
+  background-color: #ffffff;
+  border-left: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
-  z-index: 30;
-  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.05);
+  z-index: 20;
+  box-shadow: 0px 0 20px #e3e3e3;
+  border-top-left-radius: 24px;
+  border-bottom-left-radius: 24px;
+  overflow: hidden; /* ë‘¥ê·¼ ëª¨ì„œë¦¬ ë°– ë‚´ìš© ìž˜ë¦¼ ë°©ì§€ */
+}
+
+
+.chat-panel::before {             /* ìƒë‹¨ íƒ€ì´í‹€ */
+  content: "Chat with AI";
+  display: block;
+  padding: 20px 20px 10px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #2d3748;
+}
+
+
+.chat-message {
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  max-width: 70%;
+  word-wrap: break-word;
+  font-size: 16px;
 }
 
 .chat-messages {
   flex: 1;
   display: flex;
-  flex-direction: column;
-  padding: 12px;
+  flex-direction: column; /* ðŸ‘ˆ This makes new messages appear at the bottom */
+  padding: 16px;
   overflow-y: auto;
-  font-size: 14px;
-}
-
-.chat-message {
-  padding: 0.5rem 0.75rem;
-  border-radius: 12px;
-  margin-bottom: 0.5rem;
-  max-width: 80%;
-  word-wrap: break-word;
-  line-height: 1.4;
+  font-size: 16px;
 }
 
 .chat-message.user {
-  background-color: #0ea5e9;
-  color: white;
+  background-color: #6d72fe;
   align-self: flex-end;
-  border-bottom-right-radius: 2px;
+  color: #ffffff; /* âœ… ê¸€ìžìƒ‰ í°ìƒ‰ */
+  text-align: right;
+  /* border-bottom-right-radius: 2px; */
+  border-radius: 16px 16px 4px 16px; 
 }
 
 .chat-message.bot {
-  background-color: #e2e8f0;
+  background-color: #ebebeb;
   color: #1e293b;
   align-self: flex-start;
-  border-bottom-left-radius: 2px;
-}
-
-.chat-input-box {
-  display: flex;
-  padding: 10px;
-  border-top: 1px solid #e2e8f0;
-  background: #ffffff;
+  /* border-bottom-left-radius: 2px; */
+  border-radius: 16px 16px 16px 4px; 
 }
 
 .chat-textarea {
   flex: 1;
   resize: none;
-  padding: 10px;
+  padding: 8px;
   font-size: 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
   line-height: 1.4;
-  max-height: 120px;
+  max-height: 120px;  /* Optional: limit growth */
   overflow-y: auto;
   font-family: inherit;
-  margin-right: 8px;
+  box-sizing: border-box;
+  background-color: white;
+  color: #0f172a;
 }
 
-.chat-input-box button {
-  padding: 8px 16px;
-  font-size: 14px;
-  background-color: #0ea5e9;
-  color: white;
+
+.chat-input-box {
+  position: relative;
+  padding: 12px;
+  flex-direction: column;   /* textarea 위, 버튼 아래 */
+  align-items: stretch;     /* 자식들이 가로로 100% 차도록 */
+  background: #fff;
+  border-top: 1px solid #eee;
+  display: flex;
+  gap: 8px;               
+  margin-top: 20px;
+}
+
+.chat-input-box textarea {
+  flex: 1; 
+  width: 100%;
+  height: 200px;          /* âœ… ê³ ì • ë†’ì´ */
+  min-height: 200px;
+  max-height: 200px;
+  overflow-y: auto;       /* âœ… í…ìŠ¤íŠ¸ ë§Žìœ¼ë©´ ìŠ¤í¬ë¡¤ */
   border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
+  border-radius: 12px;
+  background: #f3f4f6;
+  padding: 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;           /* í¬ê¸° ì¡°ì ˆ ê¸ˆì§€ */
+  box-sizing: border-box;
 }
 
-.chat-input-box button:hover {
-  background-color: #0284c7;
+.send-button {
+  height: 40px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  background: #111827;
+  color: #fff;
+  font-weight: 300;
+  cursor: pointer;
+  font-size: 20px;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
 }
+
+.remove-attachment-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0 !important;      /* ✅ 타원 원인 차단 */
+
+  width: 24px;     /* 가로 */
+  height: 24px;    /* 세로 */
+  aspect-ratio: 1/1;  /* ✅ 정사각형 유지 */
+
+  border-radius: 50%;
+  border: none;
+  background: rgb(20, 20, 20);
+  color: white;
+  cursor: pointer;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 16px;   /* ❌ 크기 적당히 */
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+
+
+
+.attachment-button {
+  padding: 8px 12px;
+  margin-right: 4px;
+  font-size: 24px;
+  border: 1px solid #b6b6b6;
+  background: #ffffff;  
+  cursor: pointer;
+  border-radius: 8px;
+  align-self: flex-end; /* Align button with bottom of textarea */
+  margin-bottom: 8px; /* Match button's bottom padding */
+}
+
+.attachment-button:hover {
+  background-color: #e4e4e4;
+}
+
+/* 1. Limit the size of images in the chat history */
+.chat-message-image {
+  max-width: 180px; /* This is 20% of a 600px wide chat panel */
+  height: auto;
+  border-radius: 6px;
+}
+
+/* 2. Add a container for multiple images in the chat history */
+.chat-message-attachments-container {
+  display: flex;
+  flex-wrap: wrap; /* Allows images to wrap if there are many */
+  gap: 4px; /* Space between images */
+  margin-bottom: 8px;
+}
+
+/* 3. Add a container for multiple previews in the input box */
+.chat-attachment-preview-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 10px 10px 10px;
+}
+
+/* 4. Adjust the individual preview item style */
+.chat-attachment-preview {
+  position: relative;
+  padding: 0;
+  background-color: transparent;
+  margin: 0;
+}
+
+.chat-attachment-preview img {
+  height: 110px; /* A smaller, fixed height for previews */
+  width: auto;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.chat-buttons-row {
+  display: flex;
+  justify-content: space-between; /* 좌/우 끝으로 정렬 */
+  margin-top: 8px;
+}
+
+.chat-buttons-row .attachment-button {
+  margin-right: auto; /* 왼쪽에 고정 */
+}
+
+.chat-buttons-row button:last-child {
+  margin-left: auto; /* 오른쪽에 고정 */
+}
+
 
 /* Canvas Toolbar */
 .canvas-toolbar {
   position: absolute;
-  bottom: 20px;
-  left: 50%;
+  bottom: 30px;
+  left: 37%;
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
+  gap: 16px;
   background-color: white;
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 12px 16px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
   z-index: 40;
 }
 
 .toolbar-button {
-  width: 44px;
-  height: 44px;
-  padding: 6px;
+  width: 48px;
+  height: 48px;
+  padding: 8px;
   border: 2px solid transparent;
   background-color: transparent;
   border-radius: 8px;
@@ -332,13 +499,16 @@
 }
 
 .toolbar-button:hover {
-  background-color: #f1f5f9;
+  background-color: #b1b4ff;
+  border-color: #ffffff;
+
 }
 
 .toolbar-button.active {
-  background-color: #e0f2fe;
-  border-color: #38bdf8;
+  background-color: #d8d9ff;
+  border-color: #9a9dff;
 }
+
 
 /* Canvas Shapes and Text */
 .canvas-shape-preview {
