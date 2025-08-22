@@ -1,5 +1,4 @@
 #root {
-  /* max-width: 1280px; */
   margin: 0;
 }
 
@@ -13,98 +12,105 @@
   padding: 0;
 }
 
-.app-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 60px;
-  background-color: #1e293b;
-  color: white;
-  padding: 0 1rem;
-  display: flex;
-  text-align: left;
-}
+/* 헤더 제거 */
+.app-header { display: none; }
 
-.header-right .save-button {
-  width: 100px;
-  background-color: #1e293b;
-  color: white;
-  border: none;
-  padding: 0.5rem;
-  font-size: 0.85rem;
-  text-align: center;
+/* 저장 버튼 */
+.save-button {
+  position: absolute;
+  top: 10px;          
+  right: 200px;       
+  background-color: #ffffff;
+  border: 1px solid #f3f4f6;
+  border-radius: 24px;
+  padding: 10px 24px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #333;
   cursor: pointer;
-  outline: none; /* <-- Disable the focus outline */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  z-index: 1000;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
 }
 
+.save-button:hover {
+  background-color: #6D72FE;
+}
+
+
+/* ===== 사이드바 ===== */
 .app-sidebar {
-  width: 200px;
-  background-color: #334155;
-  color: white;
-  padding: 1rem;
-  z-index: 2;
+  position: fixed;
+  top: 0; bottom: 0; left: 0;
+  width: 300px;
+  background-color: #ffffff;
+  color: #0f172a;
+  padding: 24px;
+  box-sizing: border-box;
+  z-index: 20;
+  border-right: 1px solid #f3f4f6;
+  border-top-right-radius: 24px;
+  border-bottom-right-radius: 24px;
+  display: flex; flex-direction: column; gap: 20px;
+  font-size: 14px;
+  box-shadow: 0px 0 20px #e3e3e3;
+}
+.app-sidebar::before {
+  content: "Programming\A Node-based\A Interface";
+  white-space: pre;
+  display: block;
+  font-size: 1.8rem;
+  font-weight: bold;
+  line-height: 1.4;
+  margin-bottom: 40px;
+  margin-top: 20px;
 }
 
 .section-title {
   font-weight: bold;
-  margin-bottom: 0.5rem;
-  font-size: 0.9rem;
+  margin-bottom: 0.1rem;
+  font-size: 1.2rem;
   letter-spacing: 0.5px;
+  color: #6d7383;
 }
-
-.section-item {
-  margin-bottom: 0.5rem;
-  padding-left: 0.5rem;
-  font-size: 0.9rem;
-  color: white;
-}
-
 .section-subtext {
-  font-size: 0.75rem;
-  color: #cbd5e1;
-  margin-top: 0.3rem;
-  padding-left: 0.5rem;
+  font-size: 1rem;
+  color: #bcc0c5;
+  margin-bottom: 0.5rem;
 }
 
-.sidebar-divider {
-  border: none;
-  border-top: 1px solid #475569;
-  margin: 1rem 0;
-  opacity: 0.7;
-}
-
-.sidebar-section {
-  margin-bottom: 1rem;
-}
-
+/* 버튼 */
 .sidebar-button {
   width: 100%;
-  background-color: #475569;
-  color: white;
+  background-color: #e8eaec;
+  color: #000;
   border: none;
-  border-radius: 6px;
-  padding: 0.5rem;
-  margin-bottom: 0.5rem;
-  font-size: 0.85rem;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.2rem;
+  font-size: 1.25rem;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.2s ease;
-  outline: none; /* <-- Disable the focus outline */
 }
+.sidebar-button:hover { background-color: #6D72FE; }
+.sidebar-button:focus { outline: none; box-shadow: none; }
 
-.sidebar-button:hover {
-  background-color: #64748b;
-}
+/* ===== 사이드바 이모지 ===== */
+.sidebar-section:nth-of-type(1) button.sidebar-button:nth-of-type(1)::before { content: "✏️ "; }
+.sidebar-section:nth-of-type(1) button.sidebar-button:nth-of-type(2)::before { content: "🎨 "; }
 
-/* Also ensure focus outline is removed */
-.sidebar-button:focus {
-  outline: none;
-  box-shadow: none;
-}
+.sidebar-section:nth-of-type(2) button.sidebar-button:nth-of-type(1)::before { content: "🎨 "; }
+.sidebar-section:nth-of-type(2) button.sidebar-button:nth-of-type(2)::before { content: "📏 "; }
+.sidebar-section:nth-of-type(2) button.sidebar-button:nth-of-type(3)::before { content: "🌀 "; }
 
-.mt-1 {
-  margin-top: 0.5rem;
-}
+.sidebar-section:nth-of-type(3) button.sidebar-button:nth-of-type(1)::before { content: "🖼️ "; }
+.sidebar-section:nth-of-type(3) button.sidebar-button:nth-of-type(2)::before { content: "📦 "; }
+
+.sidebar-section:nth-of-type(4) button.sidebar-button:nth-of-type(1)::before { content: "⚙️ "; }
 
 .app-body {
   display: flex;
@@ -113,178 +119,251 @@
   overflow: hidden;
 }
 
-/* The scrollable + pannable main area */
+/* ===== 메인 영역 ===== */
 .app-main {
   flex: 1;
   position: relative;
   overflow: hidden;
   cursor: auto;
-  background-color: white;
-  background-image:
-    linear-gradient(to right, #e0e0e0 1px, transparent 1px),
-    linear-gradient(to bottom, #e0e0e0 1px, transparent 1px);
-  background-repeat: repeat;
-  background-size: 40px 40px;
-  background-position: 0px 0px; /* This will be overridden dynamically in JS */
+  background-color: #ededed;
+  background-image: radial-gradient(#c4c8cd 1.5px, transparent 1px);
+  background-size: 20px 20px;
   will-change: background-position, background-size;
 }
 
-.canvas-content {
-  padding: 2rem;
-  user-select: none;
-  pointer-events: auto;
-}
-
-.canvas-label {
-  position: absolute;
-  top: 2rem;
-  left: 2rem;
-  z-index: 10;
-  pointer-events: none;
-  color: #1e293b;
-  user-select: none;
-}
-
-.canvas-label h2 {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: bold;
-}
-
-.canvas-label p {
-  margin: 0.25rem 0 0;
-  font-size: 0.95rem;
-  color: #334155;
-}
-
+/* ===== 노드 ===== */
 .canvas-node {
-  background-color: #334155; /* Match sidebar */
-  color: white;
-  padding: 1rem;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  padding: 1.2rem;
   border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  width: 180px;
-  margin-bottom: 1rem;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  width: 240px;
   position: absolute;
   cursor: move;
   user-select: none;
-  position: absolute;
-  z-index: 10; /* Ensure nodes always appear above shape boxes */
-  box-sizing: border-box; /* Add this line */
+  z-index: 10;
+  box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 0.75rem;
+}
+.canvas-node.selected {
+  border: 2px solid #6D72FE;
+  box-shadow: 0 0 8px #6D72FE;
 }
 
 .node-textarea {
   width: 100%;
-  height: 60px; /* You can increase if needed */
-  margin-top: 0.5rem;
+  height: 140px;
   resize: none;
-  font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 1rem;
   padding: 0.5rem;
   border: none;
   border-radius: 4px;
-  background-color: #f1f5f9;
+  background-color: #f3f4f6;
   color: #0f172a;
   box-sizing: border-box;
   overflow-wrap: break-word;
-  word-break: break-word;
 }
 
+/* 이미지 노드 */
 .node-image-preview {
-  display: block;
-  margin-top: 0.5rem;
   width: 100%;
-  height: auto;
-  max-height: 120px;
-  border-radius: 4px;
+  max-height: 200px;
+  border-radius: 8px;
   object-fit: contain;
 }
 
-.mix-node-inputs {
-  margin-top: 0.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
+/* ===== 믹스 노드 ===== */
 .mix-input-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: flex; justify-content: space-between; align-items: center;
   font-size: 0.85rem;
-  background-color: #475569;
-  padding: 4px 6px;
+  background-color: #ececec;
+  padding: 8px;
   border-radius: 4px;
+  margin-bottom: 4px;
 }
+.mix-label { color: #181818; }
 
-.mix-label {
-  flex: 1;
-  color: #e2e8f0;
-  font-size: 0.8rem;
-  margin-right: 6px;
-}
-
-.mix-percentage-input {
-  width: 50px;
-  padding: 2px 4px;
-  font-size: 0.8rem;
-  border-radius: 4px;
-  border: 1px solid #ccc;
-  background-color: white;
-  color: #0f172a;
-}
-
-.canvas-node.selected {
-  border: 2px solid #38bdf8;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
-}
-
+/* ===== Close 버튼 ===== */
 .close-button {
   position: absolute;
-  top: 6px;
-  right: 8px;
+  top: 12px; right: 12px;
   background: transparent;
-  color: white;
+  color: #949494;
   border: none;
-  font-size: 1rem;         /* smaller X */
-  line-height: 1;          /* tighter vertical spacing */
-  padding: 0;              /* remove extra clickable space */
-  width: 18px;             /* small clickable area */
-  height: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 1rem;
+  width: 18px; height: 18px;
+  display: flex; align-items: center; justify-content: center;
   cursor: pointer;
-  z-index: 50; /* Should always appear above anything */
+  z-index: 50;
+}
+.close-button:hover { color: #ef4444; background-color: #fee2e2; }
+
+/* ===== 소켓 + 연결 ===== */
+.socket {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background-color: #6d72fe;
+  position: absolute;
+  z-index: 9999;
+  cursor: crosshair;
+}
+.input-socket {
+  left: -8px;
+  top: 33px;   /* 원래 위치 */
+  transform: none;
+  cursor: crosshair;
 }
 
-.close-button:hover {
-  color: #ef4444; /* red on hover */
-  background-color: #fee2e2;
+.output-socket {
+  right: -8px;
+  top: 30px;   /* 원래 위치 */
+  transform: none;
+  cursor: crosshair;
 }
 
-.color-controls, .size-controls {
+.connection-path {
+  stroke: #6d72fe;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  fill: none;
+  transition: all 0.2s ease;
+}
+.connection-dot { fill: #6d72fe; pointer-events: none; z-index: 9999; }
+
+/* ===== 컬러 노드 ===== */
+.color-node {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  flex-direction: row;
   align-items: center;
+  gap: 20px;
 }
-
-.hex-display, .opacity-input, .axis-field {
-  width: 60px;
-  padding: 0.3rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  text-align: center;
-  font-size: 0.8rem;
+.color-preview {
+  width: 80px; height: 80px;
+  border-radius: 8px; border: 1px solid #ccc;
 }
-
-.axis-input {
+.color-right {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  gap: 16px;
 }
+.hex-display {
+  font-family: monospace;
+  color: #616161;
+  font-size: 16px;
+}
+.opacity-row {
+  display: flex; align-items: center; gap: 4px;
+}
+.opacity-row input { width: 60px; }
+
+/* ===== 채팅 패널 ===== */
+.chat-panel {
+  position: fixed;
+  top: 0; bottom: 0; right: 0;
+  width: 440px;
+  background-color: #ffffff;
+  border-left: 1px solid #e5e7eb;
+  display: flex; flex-direction: column;
+  z-index: 20;
+  box-shadow: 0px 0 20px #e3e3e3;
+  border-top-left-radius: 24px;
+  border-bottom-left-radius: 24px;
+  overflow: hidden;
+}
+.chat-panel::before {
+  content: "Chat with AI";
+  display: block;
+  padding: 20px 20px 10px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #2d3748;
+}
+.chat-messages {
+  flex: 1;
+  display: flex; flex-direction: column;
+  padding: 16px;
+  overflow-y: auto;
+  font-size: 16px;
+}
+.chat-message {
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  max-width: 70%;
+  font-size: 16px;
+}
+.chat-message.user {
+  background-color: #6d72fe;
+  align-self: flex-end;
+  color: #fff;
+  text-align: right;
+  border-radius: 16px 16px 4px 16px;
+}
+.chat-message.bot {
+  background-color: #ebebeb;
+  color: #1e293b;
+  align-self: flex-start;
+  border-radius: 16px 16px 16px 4px;
+}
+
+/* 입력창 */
+.chat-input-box {
+  position: relative;
+  padding: 12px;
+  background: #fff;
+  border-top: 1px solid #eee;
+  display: flex; flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.chat-input-box textarea {
+  width: 100%;
+  height: 200px; min-height: 200px; max-height: 200px;
+  overflow-y: auto;
+  border: none;
+  border-radius: 12px;
+  background: #f3f4f6;
+  padding: 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;
+  box-sizing: border-box;
+}
+.chat-input-box button {
+  height: 40px; padding: 0 20px;
+  border: none; border-radius: 12px;
+  background: #111827; color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+}
+
+/* ===== 툴바 ===== */
+.canvas-toolbar {
+  position: absolute;
+  bottom: 30px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 16px;
+  background-color: white;
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  z-index: 40;
+}
+.toolbar-button {
+  width: 48px; height: 48px; padding: 8px;
+  border: 2px solid transparent;
+  background-color: transparent;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.toolbar-button img { width: 24px; height: 24px; }
+.toolbar-button:hover { background-color: #b1b4ff; border-color: #fff; }
+.toolbar-button.active { background-color: #d8d9ff; border-color: #9a9dff; }
 
 /* saving canvas */
 .canvas-connections {
@@ -296,235 +375,4 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-}
-
-/* Chat */
-.chat-panel {
-  position: absolute;
-  top: 60px; /* Align to the top of app-body */
-  bottom: 0;
-  right: 0;
-  width: 320px; /* A more reasonable default width */
-  background-color: #f8fafc;
-  border-left: 1px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  z-index: 30;
-  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.05);
-}
-
-.chat-message {
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  margin-bottom: 0.5rem;
-  max-width: 70%;
-  word-wrap: break-word;
-  font-size: 14px;
-}
-
-.chat-messages {
-  flex: 1;
-  display: flex;
-  flex-direction: column; /* 👈 This makes new messages appear at the bottom */
-  padding: 12px;
-  overflow-y: auto;
-  font-size: 14px;
-}
-
-.chat-message.user {
-  background-color: #d1e7ff;
-  align-self: flex-end;
-  text-align: right;
-  border-bottom-right-radius: 2px;
-}
-
-.chat-message.bot {
-  background-color: #e2e8f0;
-  color: #1e293b;
-  align-self: flex-start;
-  border-bottom-left-radius: 2px;
-}
-
-
-.chat-textarea {
-  flex: 1;
-  resize: none;
-  padding: 8px;
-  font-size: 14px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  line-height: 1.4;
-  max-height: 120px;  /* Optional: limit growth */
-  overflow-y: auto;
-  font-family: inherit;
-  box-sizing: border-box;
-  background-color: white;
-  color: #0f172a;
-}
-
-.chat-input-box {
-  display: flex;
-  padding: 10px;
-  border-top: 1px solid #ddd;
-  background: #f9f9f9;
-}
-
-.chat-input-box input {
-  flex: 1;
-  padding: 8px;
-  border: 1px solid #ccc;
-  font-size: 14px;
-  border-radius: 4px;
-  margin-right: 8px;
-}
-
-.chat-input-box button {
-  padding: 8px 16px;
-  font-size: 14px;
-  background-color: #0ea5e9;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.chat-input-box button:hover {
-  background-color: #0284c7;
-}
-
-/* Canvas Toolbar */
-.canvas-toolbar {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 10px;
-  background-color: white;
-  border-radius: 12px;
-  padding: 8px 12px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  z-index: 40;
-}
-
-.toolbar-button {
-  width: 44px;
-  height: 44px;
-  padding: 6px;
-  border: 2px solid transparent;
-  background-color: transparent;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.toolbar-button img {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-}
-
-.toolbar-button:hover {
-  background-color: #f1f5f9;
-}
-
-.toolbar-button.active {
-  background-color: #e0f2fe;
-  border-color: #38bdf8;
-}
-
-/* Canvas Shapes and Text */
-.canvas-shape-preview {
-  position: absolute;
-  border: 2px dashed #0ea5e9;
-  pointer-events: none;
-  z-index: 999;
-}
-
-.canvas-shape-final {
-  position: absolute;
-  border: 2px solid #333;
-  background-color: rgba(14, 165, 233, 0.05); /* Very light blue fill */
-  pointer-events: auto;
-  z-index: 1;
-}
-
-.text-block-container {
-  /* This is just a positioning wrapper, so it needs no styles of its own */
-  z-index: 2; /* Appear above shapes */
-}
-
-/* .canvas-text-block {
-  font-size: 15px;
-  border: none;
-  background: none;
-  color: black;
-  z-index: 500;
-
-  white-space: pre;
-  overflow-x: auto;
-  overflow-y: hidden;
-  resize: none;
-  height: auto;
-  min-width: 120px; 
-} */
-
-.canvas-text-block {
-  font-size: 14px;
-  min-width: 120px;
-  min-height: 30px;
-  padding: 4px;
-  border-radius: 4px;
-  resize: both;
-  border: 1px dashed #9ca3af;
-  background: white;
-  position: relative;
-  overflow: hidden;
-}
-
-.canvas-text-block:focus {
-  border-style: solid;
-  border-color: #38bdf8;
-  outline: none;
-}
-
-.resize-handle {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  right: 0;
-  bottom: 0;
-  background: #0ea5e9;
-  cursor: se-resize;
-  z-index: 10;
-  border-radius: 2px;
-  transform: translate(50%, 50%);
-  border: 2px solid white;
-}
-.socket {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background-color: #0ea5e9;
-  position: absolute;
-  z-index: 20;
-  box-shadow: 0 0 2px #0ea5e9;
-}
-
-.input-socket {
-  left: -8px;
-  top: 33px; /* Change this value */
-  transform: none; /* And remove the transform */
-  cursor: crosshair;
-}
-
-.output-socket {
-  right: -8px;
-  top: 30px; /* Change this value */
-  transform: none; /* And remove the transform */
-  cursor: crosshair;
 }

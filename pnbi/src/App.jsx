@@ -410,9 +410,9 @@ function App() {
         <div className="header-left">
           <h1>Programming node-based Interface</h1>
         </div>
-        <div className="header-right">
+        {/* <div className="header-right">
           <button className="save-button" onClick={exportAsSVG}>Export SVG</button>
-        </div>
+        </div> */}
       </header>
       <div className="app-body">
         <aside className="app-sidebar">
@@ -457,6 +457,9 @@ function App() {
             backgroundSize: `${40 * scale}px ${40 * scale}px`,
           }}
         >
+          <div style={{ position: "absolute", top: "10px", right: "260px", zIndex: 10 }}>
+  <button className="save-button" onClick={exportAsSVG}>Export SVG</button>
+</div>
           <div
             className="canvas-content-wrapper"
             style={{
@@ -477,12 +480,12 @@ function App() {
                     const fromNode = assetHistory[conn.from];
                     const toNode = assetHistory[conn.to];
                     if (!fromNode || !toNode) return null;
-                    const fromX = fromNode.x + 180;
+                    const fromX = fromNode.x + 240;
                     const fromY = fromNode.y + 40;
                     const toX = toNode.x;
                     const toY = toNode.y + 40;
                     const pathData = getCurvePath(fromX, fromY, toX, toY);
-                    return ( <path key={`${conn.from}-${conn.to}-${index}`} d={pathData} fill="none" stroke="#0ea5e9" strokeWidth="2" markerEnd="url(#arrowhead)" /> );
+                    return ( <path key={`${conn.from}-${conn.to}-${index}`} d={pathData} className="connection-path" /> );
                   })}
                   {drawingConnection && (() => {
                     const fromX = (drawingConnection.fromX - offset.x) / scale;
@@ -650,6 +653,8 @@ function App() {
                       {node.type === 'text' && ( <textarea className="node-textarea" value={node.content} onChange={(e) => setAssetHistory(p => ({ ...p, [id]: { ...p[id], content: e.target.value } }))} /> )}
                       {node.type === 'image' && (
                         <>
+                        
+                          {node.file && <img src={node.file} alt="Preview" className="node-image-preview"/>}
                           <input type="file" accept="image/*" style={{ marginTop: '0.5rem' }} onChange={(e) => {
                             if (e.target.files[0]) {
                               const reader = new FileReader();
@@ -657,18 +662,28 @@ function App() {
                               reader.readAsDataURL(e.target.files[0]);
                             }
                           }}/>
-                          {node.file && <img src={node.file} alt="Preview" className="node-image-preview"/>}
+
                         </>
                       )}
                       {node.type === 'color' && (
                         <div className="color-node">
-                           <div className="color-controls">
-                            <input type="color" value={node.color} onChange={(e) => setAssetHistory(p => ({...p, [id]: {...p[id], color: e.target.value}}))}/>
-                            <input type="text" value={node.color.toUpperCase()} readOnly className="hex-display" />
-                            <input type="number" value={node.opacity} min="0" max="100" className="opacity-input" onChange={(e) => setAssetHistory(p => ({...p, [id]: {...p[id], opacity: parseInt(e.target.value) || 0}}))} />
-                            <span>%</span>
-                           </div>
+                            {node.type === 'color' && ( 
+                              <div className="color-node">
+                              <div className="color-preview" style={{ backgroundColor: node.color }} 
+                              ></div>
+                              <div className="color-right"> 
+                                <span className="hex-display">{node.color}</span>
+                              <div className="opacity-row">
+                                <input type="number" value={node.opacity} onChange={(e) => handleOpacityChange(e, node.id)}/>
+                              <span>%</span>
+                            </div>
+                          </div>
                         </div>
+                      )}
+
+                        </div>
+
+                        
                       )}
                       {node.type === 'size' && (
                         <div className="size-node">
